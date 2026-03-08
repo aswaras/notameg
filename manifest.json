@@ -1,0 +1,20 @@
+{
+  "name": "NotaMeg Pro",
+  "short_name": "NotaMeg",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#6366F1",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/1573/1573106.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/1573/1573106.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

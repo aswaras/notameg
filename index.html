@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0F172A">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <title>NotaMeg - Pro Status & Report</title>
+    
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --primary: #6366F1;
+            --success: #10B981;
+            --danger: #F43F5E;
+            --warning: #F59E0B;
+            --info: #3B82F6;
+            --surface: #FFFFFF;
+            --bg: #F1F5F9;
+            --header-h: 60px;
+            --nav-h: 75px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; }
+        html, body { height: 100%; width: 100%; overflow: hidden; background-color: #0F172A; }
+
+        .app-shell {
+            width: 100%; max-width: 480px; height: 100dvh;
+            margin: 0 auto; background-color: var(--bg);
+            display: flex; flex-direction: column; position: relative;
+        }
+
+        .app-header {
+            height: var(--header-h); background: var(--surface);
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            z-index: 100; flex-shrink: 0;
+            padding-top: env(safe-area-inset-top); /* Adaptasi poni HP */
+        }
+        .app-header h1 { font-size: 20px; font-weight: 800; color: var(--primary); }
+
+        .app-content { flex: 1; overflow-y: auto; padding: 16px; -webkit-overflow-scrolling: touch; }
+
+        .app-nav {
+            height: var(--nav-h); background: var(--surface);
+            display: grid; grid-template-columns: repeat(5, 1fr);
+            border-top: 1px solid #E2E8F0; padding-bottom: env(safe-area-inset-bottom);
+            z-index: 100; flex-shrink: 0;
+        }
+        .nav-link {
+            border: none; background: none; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; color: #94A3B8;
+            font-size: 10px; font-weight: 600; gap: 4px;
+        }
+        .nav-link.active { color: var(--primary); }
+
+        .fab-container { position: relative; }
+        .fab-btn {
+            position: absolute; top: -30px; left: 50%; transform: translateX(-50%);
+            width: 56px; height: 56px; background: var(--primary);
+            border-radius: 18px; display: flex; align-items: center; justify-content: center;
+            color: white; box-shadow: 0 8px 20px rgba(99, 102, 241, 0.4); border: 4px solid var(--bg);
+        }
+
+        .card { background: var(--surface); padding: 16px; border-radius: 16px; margin-bottom: 12px; }
+        
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 10px; font-weight: 800; text-transform: uppercase; display: inline-block; }
+        .st-proses { background: #DBEAFE; color: var(--info); }
+        .st-pending { background: #FEF3C7; color: var(--warning); }
+        .st-selesai { background: #DCFCE7; color: var(--success); }
+
+        .order-card { padding: 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #F1F5F9; }
+        
+        .tabs-container { display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+        .tabs-container::-webkit-scrollbar { display: none; }
+        .tab-btn { padding: 8px 16px; border-radius: 20px; border: 1px solid #E2E8F0; background: white; font-size: 11px; font-weight: 700; color: #64748B; white-space: nowrap; transition: 0.2s; }
+        .tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        input, select, textarea { 
+            width: 100%; padding: 12px; margin: 4px 0 12px; border-radius: 12px;
+            border: 1px solid #E2E8F0; background: #F8FAFC; font-size: 13px;
+        }
+
+        .btn-full { width: 100%; padding: 14px; border: none; border-radius: 12px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        
+        .full-overlay { position: fixed; inset: 0; background: white; z-index: 2000; display: none; flex-direction: column; height: 100dvh; }
+        #report-area { flex: 1; overflow-y: auto; padding: 25px 20px; color: #1E293B; background: #fff; font-size: 10px; line-height: 1.4; }
+        .sticky-bottom { padding: 15px; display: flex; gap: 10px; background: #F8FAFC; border-top: 1px solid #E2E8F0; padding-bottom: calc(15px + env(safe-area-inset-bottom)); }
+        
+        .inv-header { text-align: center; border-bottom: 1px dashed #CBD5E1; padding-bottom: 12px; margin-bottom: 15px; }
+        .inv-title { font-size: 16px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin: 0; color: #0F172A; }
+        .inv-meta { display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 9px; color: #64748B; }
+        
+        .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; table-layout: fixed; }
+        .inv-table th { border-bottom: 1px solid #0F172A; padding: 6px 2px; text-align: left; font-size: 9px; color: #0F172A; text-transform: uppercase; font-weight: 800; }
+        .inv-table td { padding: 8px 2px; border-bottom: 1px solid #F1F5F9; vertical-align: top; font-size: 10px; word-wrap: break-word; }
+        .inv-total-box { border-top: 1px dashed #CBD5E1; padding-top: 10px; text-align: right; }
+    </style>
+</head>
+<body>
+
+<div class="app-shell">
+    <header class="app-header">
+        <h1 id="app-title">NotaMeg</h1>
+        <div id="top-summary" style="text-align: right; display: none;">
+            <p id="top-omset-val" style="font-weight: 800; color: var(--primary); font-size: 14px;">Rp 0</p>
+        </div>
+    </header>
+
+    <main class="app-content">
+        <div id="pg-home" class="page">
+            <div class="card"><canvas id="chartNota" style="max-height: 140px;"></canvas></div>
+            <div class="card" style="background: var(--primary); color: white; text-align: center;">
+                <small>Omset Real (Selesai)</small>
+                <div id="h-omset" style="font-size: 24px; font-weight: 800;">Rp 0</div>
+            </div>
+            <div id="home-stat" style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px; margin-top:10px"></div>
+        </div>
+
+        <div id="pg-recent" class="page" style="display:none;"><div id="list-render"></div></div>
+
+        <div id="pg-create" class="page" style="display:none;">
+            <div class="card">
+                <label>Nama Customer</label><input type="text" id="in-cust">
+                <label>Status Pesanan</label>
+                <select id="in-status">
+                    <option value="proses">On Process</option>
+                    <option value="pending">Pending</option>
+                    <option value="selesai">Selesai (Lunas)</option>
+                </select>
+            </div>
+            <div id="item-inputs"></div>
+            <button onclick="addNewRow()" class="btn-full" style="background:none; border: 2px dashed #ccc; color:#64748B">+ Item Produk</button>
+            <button onclick="processSave()" id="btn-save" class="btn-full" style="background:var(--primary); color:white; margin-bottom: 30px;">SIMPAN & BUAT NOTA</button>
+        </div>
+
+        <div id="pg-status" class="page" style="display:none;">
+            <div class="tabs-container" id="status-tabs">
+                <button class="tab-btn active" onclick="setFilter('all', this)">Semua</button>
+                <button class="tab-btn" onclick="setFilter('proses', this)">Proses</button>
+                <button class="tab-btn" onclick="setFilter('pending', this)">Pending</button>
+                <button class="tab-btn" onclick="setFilter('selesai', this)">Selesai</button>
+            </div>
+            <div class="card" id="status-render" style="padding:0"></div>
+        </div>
+
+        <div id="pg-sets" class="page" style="display:none;">
+            <div class="card">
+                <label>Nama Toko</label><input type="text" id="set-h">
+                <label>Alamat/Kontak</label><input type="text" id="set-s">
+                <button onclick="saveProfile()" class="btn-full" style="background:var(--primary); color:white">Simpan Profil</button>
+            </div>
+            <h4 style="margin: 15px 5px 10px; color:#64748B; font-size:13px;">Data & Laporan</h4>
+            <button onclick="exportLaporanPDF()" class="btn-full" style="background: #0F172A; color:white"><span class="material-icons-round">picture_as_pdf</span> Cetak Laporan PDF</button>
+            <div class="grid-2" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <button onclick="exportData()" class="btn-full" style="background:#475569; color:white; font-size:12px"><span class="material-icons-round">cloud_download</span> Backup</button>
+                <button onclick="document.getElementById('fileInput').click()" class="btn-full" style="background:#475569; color:white; font-size:12px"><span class="material-icons-round">cloud_upload</span> Import</button>
+                <input type="file" id="fileInput" style="display:none" onchange="importData(event)">
+            </div>
+        </div>
+    </main>
+
+    <nav class="app-nav">
+        <button class="nav-link active" onclick="switchNav('home', this)"><span class="material-icons-round">home</span>Home</button>
+        <button class="nav-link" onclick="switchNav('recent', this)"><span class="material-icons-round">history</span>History</button>
+        <div class="fab-container" onclick="openCreate()"><div class="fab-btn"><span class="material-icons-round" style="font-size:32px">add</span></div></div>
+        <button class="nav-link" onclick="switchNav('status', this)"><span class="material-icons-round">assignment</span>Status</button>
+        <button class="nav-link" onclick="switchNav('sets', this)"><span class="material-icons-round">settings</span>Sets</button>
+    </nav>
+</div>
+
+<div id="overlay-viewer" class="full-overlay">
+    <div id="report-area"></div>
+    <div class="sticky-bottom">
+        <button id="btn-download-pdf" class="btn-full" style="background:var(--primary); color:white; flex:1; margin:0; font-size:12px;">DOWNLOAD PDF</button>
+        <button onclick="document.getElementById('overlay-viewer').style.display='none'" class="btn-full" style="background:var(--danger); color:white; flex:1; margin:0; font-size:12px;">TUTUP</button>
+    </div>
+</div>
+
+<script>
+    let orders = JSON.parse(localStorage.getItem('meg_vLocked_orders')) || [];
+    let config = JSON.parse(localStorage.getItem('meg_vLocked_config')) || { h: 'NOTAMEG', s: 'Alamat Toko' };
+    let editId = null;
+    let currentFilter = 'all';
+
+    function switchNav(pg, btn) {
+        document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+        document.querySelectorAll('.nav-link').forEach(n => n.classList.remove('active'));
+        document.getElementById('pg-' + pg).style.display = 'block';
+        if(btn) btn.classList.add('active');
+        if(pg === 'home') renderHome();
+        if(pg === 'status') renderStatusPage();
+        if(pg === 'recent') renderRecent();
+        document.getElementById('top-summary').style.display = (pg === 'status') ? 'block' : 'none';
+    }
+
+    function openCreate(id = null) {
+        document.getElementById('item-inputs').innerHTML = '';
+        if(id) {
+            editId = id;
+            const o = orders.find(x => x.id == id);
+            document.getElementById('in-cust').value = o.c;
+            document.getElementById('in-status').value = o.st;
+            o.items.forEach(i => addNewRow(i));
+        } else {
+            editId = null;
+            document.getElementById('in-cust').value = '';
+            document.getElementById('in-status').value = 'proses';
+            addNewRow();
+        }
+        switchNav('create');
+    }
+
+    function addNewRow(data = null) {
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `
+            <input type="text" class="f-name" placeholder="Nama Produk" value="${data?data.n:''}" style="margin-bottom:8px;">
+            <input type="text" class="f-desc" placeholder="Deskripsi (Opsional)" value="${data&&data.d?data.d:''}" style="margin-top:0; font-size:11px; padding:8px 12px;">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px">
+                <input type="number" class="f-price" placeholder="Harga" value="${data?data.p:''}">
+                <input type="number" class="f-qty" placeholder="Qty" value="${data?data.q||1:1}">
+            </div>
+        `;
+        document.getElementById('item-inputs').appendChild(div);
+    }
+
+    function processSave() {
+        const customer = document.getElementById('in-cust').value;
+        if(!customer) return alert('Nama pelanggan wajib!');
+        let items = [], tO = 0;
+        document.querySelectorAll('#item-inputs .card').forEach(row => {
+            const p = parseFloat(row.querySelector('.f-price').value)||0, q = parseFloat(row.querySelector('.f-qty').value)||0;
+            const desc = row.querySelector('.f-desc').value || '';
+            items.push({n: row.querySelector('.f-name').value, d: desc, p, q, sub: p*q});
+            tO += p*q;
+        });
+        let targetId = editId || Date.now();
+        if(editId) {
+            const idx = orders.findIndex(x => x.id == editId);
+            orders[idx] = {...orders[idx], c: customer, st: document.getElementById('in-status').value, items, tO};
+        } else {
+            orders.push({id: targetId, c: customer, st: document.getElementById('in-status').value, items, tO, date: new Date().toLocaleDateString()});
+        }
+        localStorage.setItem('meg_vLocked_orders', JSON.stringify(orders));
+        switchNav('status', document.querySelectorAll('.nav-link')[3]); 
+        showInvoice(targetId);
+    }
+
+    function setFilter(filterVal, btnElement) {
+        currentFilter = filterVal;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btnElement.classList.add('active');
+        renderStatusPage();
+    }
+
+    function renderStatusPage() {
+        const data = currentFilter === 'all' ? orders : orders.filter(o => o.st === currentFilter);
+        document.getElementById('top-omset-val').innerText = 'Rp ' + data.reduce((a,b)=>a+b.tO,0).toLocaleString();
+        const con = document.getElementById('status-render');
+        con.innerHTML = data.map(o => `
+            <div class="order-card">
+                <div><b style="font-size:13px; color:#1E293B">${o.c}</b><br><span class="badge st-${o.st}" style="margin-top:4px">${o.st}</span></div>
+                <div style="display:flex; gap:8px">
+                    <button onclick="openCreate(${o.id})" class="material-icons-round" style="border:none; background:#F1F5F9; padding:8px; border-radius:8px; color:#64748B">edit</button>
+                    <button onclick="showInvoice(${o.id})" class="material-icons-round" style="border:none; background:#EEF2FF; padding:8px; border-radius:8px; color:var(--primary)">visibility</button>
+                </div>
+            </div>
+        `).join('') || '<p style="padding:30px; text-align:center; color:#94A3B8; font-size:12px;">Data kosong.</p>';
+    }
+
+    function renderHome() {
+        const p = orders.filter(o => o.st === 'proses').length, s = orders.filter(o => o.st === 'selesai').length, pen = orders.filter(o => o.st === 'pending').length;
+        const realOmset = orders.filter(o => o.st === 'selesai').reduce((a,b)=>a+b.tO,0);
+        document.getElementById('h-omset').innerText = 'Rp ' + realOmset.toLocaleString();
+        document.getElementById('home-stat').innerHTML = `
+            <div class="card" style="text-align:center; padding:10px;"><small>Proses</small><br><b>${p}</b></div>
+            <div class="card" style="text-align:center; padding:10px;"><small>Pending</small><br><b>${pen}</b></div>
+            <div class="card" style="text-align:center; padding:10px;"><small>Selesai</small><br><b>${s}</b></div>
+        `;
+        const ctx = document.getElementById('chartNota').getContext('2d');
+        if(window.myChart) window.myChart.destroy();
+        window.myChart = new Chart(ctx, { type: 'bar', data: { labels: ['Proses', 'Pending', 'Selesai'], datasets: [{ data: [p, pen, s], backgroundColor: ['#3B82F6', '#F59E0B', '#10B981'] }] }, options: { plugins: { legend: { display: false } } } });
+    }
+
+    function renderRecent() {
+        document.getElementById('list-render').innerHTML = [...orders].reverse().map(o => `
+            <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+                <div><b style="color:#1E293B; font-size:13px;">${o.c}</b><br><span style="font-size:11px; color:#64748B">${o.date} - Rp ${o.tO.toLocaleString()}</span></div>
+                <button onclick="deleteOrder(${o.id})" class="material-icons-round" style="color:var(--danger); border:none; background:#FFF1F2; padding:8px; border-radius:8px;">delete</button>
+            </div>
+        `).join('') || '<p style="padding:30px; text-align:center; color:#94A3B8; font-size:12px;">Belum ada riwayat.</p>';
+    }
+
+    function showInvoice(id) {
+        const o = orders.find(x => x.id == id);
+        const area = document.getElementById('report-area');
+        area.innerHTML = `
+            <div class="inv-header">
+                <h2 class="inv-title">${config.h}</h2>
+                <p style="margin: 4px 0 0; color: #64748B;">${config.s}</p>
+            </div>
+            <div class="inv-meta">
+                <div>Yth: <b style="color:#0F172A;">${o.c}</b></div>
+                <div style="text-align:right">Tgl: ${o.date}<br><b>${o.st.toUpperCase()}</b></div>
+            </div>
+            <table class="inv-table">
+                <thead>
+                    <tr>
+                        <th style="width:35%">ITEM</th>
+                        <th style="width:10%; text-align:center">QTY</th>
+                        <th style="width:25%; text-align:right">HARGA</th>
+                        <th style="width:30%; text-align:right">TOTAL</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${o.items.map(i => `
+                    <tr>
+                        <td><b>${i.n}</b>${i.d ? `<br><span style="color:#64748B; font-size:8px;">${i.d}</span>` : ''}</td>
+                        <td style="text-align:center">${i.q}</td>
+                        <td style="text-align:right">${i.p.toLocaleString()}</td>
+                        <td style="text-align:right; font-weight:700;">${i.sub.toLocaleString()}</td>
+                    </tr>`).join('')}
+                </tbody>
+            </table>
+            <div class="inv-total-box">
+                <span style="font-size:9px; color:#64748B">TOTAL PEMBAYARAN</span>
+                <h2 style="margin:0; font-size:16px; color:#0F172A;">Rp ${o.tO.toLocaleString()}</h2>
+            </div>
+            <p style="text-align:center; margin-top:30px; font-size:8px; color:#94A3B8">Terima kasih atas pesanan Anda.</p>
+        `;
+        document.getElementById('btn-download-pdf').onclick = () => { html2pdf().set({ margin: 10, filename: `Nota_${o.c}.pdf`, jsPDF: { unit: 'mm', format: 'a5' } }).from(area).save(); };
+        document.getElementById('overlay-viewer').style.display = 'flex';
+    }
+
+    function exportLaporanPDF() {
+        const area = document.getElementById('report-area');
+        const totalSemua = orders.reduce((a,b)=>a+b.tO,0);
+        area.innerHTML = `<h2 style="text-align:center">LAPORAN</h2><table class="inv-table" style="margin-top:20px;"><thead><tr><th>TGL</th><th>CUSTOMER</th><th>ST</th><th style="text-align:right">TOTAL</th></tr></thead><tbody>${orders.map(o => `<tr><td>${o.date}</td><td>${o.c}</td><td>${o.st}</td><td style="text-align:right">${o.tO.toLocaleString()}</td></tr>`).join('')}</tbody></table><h3 style="text-align:right">Total: Rp ${totalSemua.toLocaleString()}</h3>`;
+        document.getElementById('btn-download-pdf').onclick = () => { html2pdf().from(area).save(`Laporan.pdf`); };
+        document.getElementById('overlay-viewer').style.display = 'flex';
+    }
+
+    function deleteOrder(id) { if(confirm('Hapus?')) { orders = orders.filter(x => x.id != id); localStorage.setItem('meg_vLocked_orders', JSON.stringify(orders)); renderRecent(); } }
+    function saveProfile() { config = {h: document.getElementById('set-h').value, s: document.getElementById('set-s').value}; localStorage.setItem('meg_vLocked_config', JSON.stringify(config)); alert('Profil Disimpan'); }
+    function exportData() { const blob = new Blob([JSON.stringify(orders)], {type: 'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'backup.json'; a.click(); }
+    function importData(e) { const fr = new FileReader(); fr.onload = () => { orders = JSON.parse(fr.result); localStorage.setItem('meg_vLocked_orders', JSON.stringify(orders)); renderHome(); alert('Berhasil'); }; fr.readAsText(e.target.files[0]); }
+    
+    window.onload = () => { renderHome(); document.getElementById('set-h').value = config.h; document.getElementById('set-s').value = config.s; };
+
+    // DAFTARKAN SERVICE WORKER UNTUK PWA
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js').then(reg => {
+                console.log('Service Worker berhasil didaftarkan');
+            }).catch(err => {
+                console.log('Service Worker gagal didaftarkan', err);
+            });
+        });
+    }
+</script>
+</body>
+</html>
